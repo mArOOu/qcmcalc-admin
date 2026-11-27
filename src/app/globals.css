@@ -279,10 +279,11 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-teal-500/50;
   }
   body {
-    @apply bg-background text-foreground;
+    background-color: #09090b;
+    color: #fafafa;
   }
 }
 
@@ -290,4 +291,5 @@
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 .safe-area-bottom { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+.tabular-nums { font-variant-numeric: tabular-nums; }
 

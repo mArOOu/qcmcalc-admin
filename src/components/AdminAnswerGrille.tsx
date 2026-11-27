@@ -1,40 +1,68 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { ClipboardPaste, Trash2, X } from "lucide-react";
+import { ClipboardPaste, Trash2, X, Plus, Minus } from "lucide-react";
 import { parseAnswersText } from "@/lib/qcm-parser";
+
+type AnswerValue = string | string[] | string[][];
+type AnswerMap = Record<number, AnswerValue>;
 
 interface AdminAnswerGrilleProps {
   numQuestions: number;
-  answers: Record<number, string[]>;
-  onChange: (answers: Record<number, string[]>) => void;
+  answers: AnswerMap;
+  onChange: (answers: AnswerMap) => void;
   label?: string;
+  removedQuestions?: number[];
+  onRemovedQuestionsChange?: (questions: number[]) => void;
+  questionGroups?: Record<number, string>;
+  onQuestionGroupsChange?: (groups: Record<number, string>) => void;
 }
 
 const LETTERS = ["A", "B", "C", "D", "E"];
+
+function getAnswerSets(value: AnswerValue | undefined): string[][] {
+  if (typeof value === "string") {
+    return value.split("|").map((set) =>
+      set.split(",").map((answer) => answer.trim().toUpperCase()).filter(Boolean)
+    );
+  }
+  if (!Array.isArray(value) || value.length === 0) return [[]];
+  if (Array.isArray(value[0])) {
+    return (value as string[][]).map((set) =>
+      set.map((answer) => answer.trim().toUpperCase())
+    );
+  }
+  return [(value as string[]).map((answer) => answer.trim().toUpperCase())];
+}
 
 export default function AdminAnswerGrille({
   numQuestions,
   answers,
   onChange,
   label = "Clé de Correction des Questions",
+  removedQuestions = [],
+  onRemovedQuestionsChange,
+  questionGroups = {},
+  onQuestionGroupsChange,
 }: AdminAnswerGrilleProps) {
   const [activeQuestion, setActiveQuestion] = useState<number>(1);
   const [isPasteOpen, setIsPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [rangeStart, setRangeStart] = useState("1");
+  const [rangeEnd, setRangeEnd] = useState(String(numQuestions));
+  const [rangeGroup, setRangeGroup] = useState("");
+  const groupNames = Array.from(new Set(Object.values(questionGroups).filter(Boolean)));
 
   const toggleLetter = useCallback(
-    (qNum: number, letter: string) => {
-      const current = answers[qNum] || [];
-      let updated: string[];
-      if (current.includes(letter)) {
-        updated = current.filter((l) => l !== letter);
-      } else {
-        updated = [...current, letter].sort();
-      }
+    (qNum: number, setIndex: number, letter: string) => {
+      const sets = getAnswerSets(answers[qNum]);
+      const current = sets[setIndex] || [];
+      sets[setIndex] = current.includes(letter)
+        ? current.filter((item) => item !== letter)
+        : [...current, letter].sort();
       onChange({
         ...answers,
-        [qNum]: updated,
+        [qNum]: sets,
       });
     },
     [answers, onChange]
@@ -55,7 +83,7 @@ export default function AdminAnswerGrille({
       const key = e.key.toUpperCase();
       if (LETTERS.includes(key)) {
         e.preventDefault();
-        toggleLetter(activeQuestion, key);
+        toggleLetter(activeQuestion, 0, key);
         return;
       }
 
@@ -84,15 +112,58 @@ export default function AdminAnswerGrille({
   const handleApplyPaste = () => {
     onChange({
       ...answers,
-      ...parsedPaste,
+      ...Object.fromEntries(
+        Object.entries(parsedPaste).map(([question, answerSet]) => [
+          question,
+          [answerSet],
+        ])
+      ),
     });
     setIsPasteOpen(false);
     setPasteText("");
   };
 
   const answeredCount = Object.keys(answers).filter(
-    (key) => (answers[Number(key)] || []).length > 0
+    (key) => getAnswerSets(answers[Number(key)]).some((set) => set.length > 0)
   ).length;
+
+  const applyRangeGroup = () => {
+    const start = Number(rangeStart);
+    const end = Number(rangeEnd);
+    const name = rangeGroup.trim();
+    if (!name || !Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > numQuestions) {
+      return;
+    }
+    const updated = { ...questionGroups };
+    for (let question = start; question <= end; question++) {
+      updated[question] = name;
+    }
+    onQuestionGroupsChange?.(updated);
+  };
+
+  const toggleRemoved = (qNum: number) => {
+    const updated = removedQuestions.includes(qNum)
+      ? removedQuestions.filter((question) => question !== qNum)
+      : [...removedQuestions, qNum].sort((a, b) => a - b);
+    onRemovedQuestionsChange?.(updated);
+  };
+
+  const setQuestionGroup = (qNum: number, groupName: string) => {
+    const updated = { ...questionGroups };
+    if (groupName) updated[qNum] = groupName;
+    else delete updated[qNum];
+    onQuestionGroupsChange?.(updated);
+  };
+
+  const addAlternative = (qNum: number) => {
+    onChange({ ...answers, [qNum]: [...getAnswerSets(answers[qNum]), []] });
+  };
+
+  const removeAlternative = (qNum: number, setIndex: number) => {
+    const sets = getAnswerSets(answers[qNum]);
+    sets.splice(setIndex, 1);
+    onChange({ ...answers, [qNum]: sets });
+  };
 
   return (
     <div className="w-full bg-zinc-900/90 border border-zinc-800 rounded-2xl p-5 backdrop-blur-md shadow-xl space-y-4">
@@ -102,7 +173,7 @@ export default function AdminAnswerGrille({
           <h4 className="text-base font-bold text-white flex items-center gap-2">
             <span>{label}</span>
             <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              {answeredCount}/{numQuestions} définies
+              {answeredCount}/{numQuestions} définies · {removedQuestions.length} retirées
             </span>
           </h4>
           <p className="text-xs text-zinc-400 mt-0.5">
@@ -143,12 +214,23 @@ export default function AdminAnswerGrille({
         />
       </div>
 
+      <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 space-y-3">
+        <p className="text-xs font-semibold text-zinc-200">Plages et groupes de questions</p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <input aria-label="Début de plage" type="number" min="1" max={numQuestions} value={rangeStart} onChange={(event) => setRangeStart(event.target.value)} className="p-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white text-xs" />
+          <input aria-label="Fin de plage" type="number" min="1" max={numQuestions} value={rangeEnd} onChange={(event) => setRangeEnd(event.target.value)} className="p-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white text-xs" />
+          <input aria-label="Nom du groupe" value={rangeGroup} onChange={(event) => setRangeGroup(event.target.value)} placeholder="Théorie, clinique..." className="p-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white text-xs" />
+          <button type="button" onClick={applyRangeGroup} className="rounded-lg bg-blue-600 px-2 py-2 text-xs font-semibold text-white hover:bg-blue-500">Appliquer</button>
+        </div>
+        <p className="text-[11px] text-zinc-500">Appliquez un groupe à une plage, puis modifiez l’affectation question par question si besoin.</p>
+      </div>
+
       {/* Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[500px] overflow-y-auto pr-1">
         {Array.from({ length: numQuestions }, (_, i) => {
           const qNum = i + 1;
-          const current = answers[qNum] || [];
-          const isAnswered = current.length > 0;
+          const currentSets = getAnswerSets(answers[qNum]);
+          const isAnswered = currentSets.some((set) => set.length > 0);
           const isActive = activeQuestion === qNum;
 
           return (
@@ -173,27 +255,48 @@ export default function AdminAnswerGrille({
                 Q{qNum < 10 ? `0${qNum}` : qNum}
               </span>
 
-              <div className="flex items-center gap-1">
-                {LETTERS.map((letter) => {
-                  const isChecked = current.includes(letter);
-                  return (
-                    <button
-                      key={letter}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveQuestion(qNum);
-                        toggleLetter(qNum, letter);
-                      }}
-                      className={`w-8 h-9 sm:w-7 sm:h-7 rounded-lg text-xs font-bold transition flex items-center justify-center select-none active:scale-90 touch-manipulation cursor-pointer ${
-                        isChecked
-                          ? "bg-blue-600 text-white shadow-sm ring-1 ring-blue-400"
-                          : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200"
-                      }`}>
-                      {letter}
-                    </button>
-                  );
-                })}
+              <div className="ml-auto space-y-1">
+                {currentSets.map((set, setIndex) => (
+                  <div key={setIndex} className="flex items-center gap-1">
+                    {currentSets.length > 1 && <span className="w-8 text-[9px] text-amber-400">{setIndex ? "OU" : "Réponse"}</span>}
+                    {LETTERS.map((letter) => {
+                      const isChecked = set.includes(letter);
+                      return (
+                        <button
+                          key={letter}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveQuestion(qNum);
+                            toggleLetter(qNum, setIndex, letter);
+                          }}
+                          className={`w-7 h-8 rounded-lg text-[11px] font-bold transition flex items-center justify-center ${
+                            isChecked ? "bg-blue-600 text-white ring-1 ring-blue-400" : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+                          }`}>
+                          {letter}
+                        </button>
+                      );
+                    })}
+                    {currentSets.length > 1 && (
+                      <button type="button" aria-label="Supprimer cette alternative" onClick={(event) => { event.stopPropagation(); removeAlternative(qNum, setIndex); }} className="text-zinc-500 hover:text-rose-400"><Minus className="w-3 h-3" /></button>
+                    )}
+                  </div>
+                ))}
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={(event) => { event.stopPropagation(); addAlternative(qNum); }} className="flex items-center gap-1 text-[10px] text-amber-400 hover:text-amber-300"><Plus className="w-3 h-3" />Alternative</button>
+                  {onRemovedQuestionsChange && (
+                    <label className="flex items-center gap-1 text-[10px] text-rose-300">
+                      <input type="checkbox" checked={removedQuestions.includes(qNum)} onChange={() => toggleRemoved(qNum)} />
+                      Retirée
+                    </label>
+                  )}
+                  {onQuestionGroupsChange && (
+                    <select aria-label={`Groupe de la question ${qNum}`} value={questionGroups[qNum] || ""} onChange={(event) => setQuestionGroup(qNum, event.target.value)} className="max-w-24 bg-zinc-900 border border-zinc-700 rounded px-1 py-0.5 text-[10px] text-zinc-300">
+                      <option value="">Sans groupe</option>
+                      {groupNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                    </select>
+                  )}
+                </div>
               </div>
             </div>
           );

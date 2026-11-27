@@ -36,7 +36,9 @@ interface ExamData {
   subject: string;
   numQuestions: string;
   testType: string;
-  correctAnswers: Record<number, string[]>;
+  correctAnswers: Record<number, string[] | string[][] | string>;
+  removedQuestions: number[];
+  questionGroups: Record<number, string>;
   session: "Normal" | "Rattrapage";
   rotation: string;
   type: "Clinique" | "Théorique";
@@ -82,6 +84,8 @@ export default function EditExam() {
       ...data,
       id: examId,
       correctAnswers: data.correctAnswers || {},
+      removedQuestions: data.removedQuestions || [],
+      questionGroups: data.questionGroups || {},
     });
     setStatusMessage(null);
   };
@@ -137,12 +141,22 @@ export default function EditExam() {
     });
   };
 
-  const handleAnswersChange = (answers: Record<number, string[]>) => {
+  const handleAnswersChange = (answers: ExamData["correctAnswers"]) => {
     if (!examData) return;
     setExamData({
       ...examData,
       correctAnswers: answers,
     });
+  };
+
+  const handleRemovedQuestionsChange = (questions: number[]) => {
+    if (!examData) return;
+    setExamData({ ...examData, removedQuestions: questions });
+  };
+
+  const handleQuestionGroupsChange = (groups: Record<number, string>) => {
+    if (!examData) return;
+    setExamData({ ...examData, questionGroups: groups });
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -167,6 +181,8 @@ export default function EditExam() {
         numQuestions: examData.numQuestions,
         testType: examData.testType,
         correctAnswers: examData.correctAnswers,
+        removedQuestions: examData.removedQuestions,
+        questionGroups: examData.questionGroups,
       });
 
       setStatusMessage({ type: "success", text: "✅ Modifications enregistrées avec succès !" });
@@ -453,6 +469,10 @@ export default function EditExam() {
             numQuestions={parseInt(examData.numQuestions, 10) || 30}
             answers={examData.correctAnswers || {}}
             onChange={handleAnswersChange}
+            removedQuestions={examData.removedQuestions}
+            onRemovedQuestionsChange={handleRemovedQuestionsChange}
+            questionGroups={examData.questionGroups}
+            onQuestionGroupsChange={handleQuestionGroupsChange}
             label="Clé de Correction Officielle"
           />
 

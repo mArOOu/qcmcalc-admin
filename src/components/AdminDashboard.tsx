@@ -19,7 +19,9 @@ interface ExamData {
   subject: string;
   numQuestions: string;
   testType: string;
-  correctAnswers: Record<number, string[]>;
+  correctAnswers: Record<number, string[] | string[][] | string>;
+  removedQuestions: number[];
+  questionGroups: Record<number, string>;
   session: "Normal" | "Rattrapage";
   rotation: string;
   type: "Clinique" | "Théorique";
@@ -44,6 +46,8 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
     numQuestions: "30",
     testType: "partiallyNegative",
     correctAnswers: {},
+    removedQuestions: [],
+    questionGroups: {},
     session: "Normal",
     rotation: "1",
     type: "Théorique",
@@ -72,11 +76,19 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
     setExam({ ...exam, [e.target.name]: e.target.value });
   };
 
-  const handleAnswersChange = (answers: Record<number, string[]>) => {
+  const handleAnswersChange = (answers: ExamData["correctAnswers"]) => {
     setExam((prev) => ({
       ...prev,
       correctAnswers: answers,
     }));
+  };
+
+  const handleRemovedQuestionsChange = (questions: number[]) => {
+    setExam((prev) => ({ ...prev, removedQuestions: questions }));
+  };
+
+  const handleQuestionGroupsChange = (groups: Record<number, string>) => {
+    setExam((prev) => ({ ...prev, questionGroups: groups }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -89,7 +101,12 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
     }
 
     const answeredCount = Object.keys(exam.correctAnswers).filter(
-      (k) => (exam.correctAnswers[Number(k)] || []).length > 0
+      (k) => {
+        const answer = exam.correctAnswers[Number(k)];
+        return Array.isArray(answer)
+          ? answer.length > 0 && (Array.isArray(answer[0]) ? answer.some((set) => (set as string[]).length > 0) : true)
+          : typeof answer === "string" && answer.length > 0;
+      }
     ).length;
 
     if (answeredCount === 0) {
@@ -129,6 +146,8 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
         numQuestions: exam.numQuestions,
         testType: exam.testType,
         correctAnswers: {},
+        removedQuestions: [],
+        questionGroups: {},
         session: exam.session,
         rotation: exam.rotation,
         type: exam.type,
@@ -400,6 +419,10 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
           numQuestions={numQInt}
           answers={exam.correctAnswers}
           onChange={handleAnswersChange}
+          removedQuestions={exam.removedQuestions}
+          onRemovedQuestionsChange={handleRemovedQuestionsChange}
+          questionGroups={exam.questionGroups}
+          onQuestionGroupsChange={handleQuestionGroupsChange}
           label="4. Clé de Correction Officielle"
         />
 

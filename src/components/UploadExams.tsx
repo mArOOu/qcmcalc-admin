@@ -4,22 +4,6 @@ import { db } from "@/lib/firebase-client";
 import { setDoc, doc } from "firebase/firestore";
 import exams from "../../public/data/exams.json";
 
-interface ExamAnswer {
-  [key: string]: string[] | string[][] | undefined;
-}
-
-function flattenCorrectAnswers(correctAnswers: ExamAnswer): ExamAnswer {
-  const flatAnswers: ExamAnswer = {};
-  for (const key in correctAnswers) {
-    const value = correctAnswers[key];
-    if (Array.isArray(value)) {
-      // Only flatten if value is an array (string[] or string[][])
-      flatAnswers[key] = (value as string[][]).flat();
-    }
-  }
-  return flatAnswers;
-}
-
 export default function UploadExams() {
   const handleUpload = async () => {
     console.log("Upload started");
@@ -30,10 +14,7 @@ export default function UploadExams() {
     }
     try {
       for (const exam of exams.exams) {
-        const fixedExam = {
-          ...exam,
-          correctAnswers: flattenCorrectAnswers(exam.correctAnswers),
-        };
+        const fixedExam = exam;
 
         const examRef = doc(db, "exams", fixedExam.id);
         await setDoc(examRef, fixedExam);

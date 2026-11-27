@@ -12,7 +12,7 @@ import {
   serializeAnswersForFirestore,
   type AnswerMap,
 } from "@/lib/qcm-parser";
-import { CheckCircle2, AlertCircle, PlusCircle, Save, Loader2 } from "lucide-react";
+import { CheckCircle2, AlertCircle, Save, Loader2 } from "lucide-react";
 
 interface ExamData {
   id: string;
@@ -35,10 +35,17 @@ interface ExamData {
 const YEARS = ["2026", "2025", "2024", "2023", "2022", "2021", "2020"];
 const QUESTION_PRESETS = [20, 30, 40, 50, 60];
 
-export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => void }) {
+export default function AdminDashboard({
+  onExamAdded,
+}: {
+  onExamAdded?: () => void;
+}) {
   const [user, setUser] = useState<User | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   const [exam, setExam] = useState<ExamData>({
     id: uuidv4(),
@@ -76,7 +83,9 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
   }, [router]);
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >
   ) => {
     setExam({ ...exam, [e.target.name]: e.target.value });
   };
@@ -101,7 +110,10 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
     setStatusMessage(null);
 
     if (!exam.name.trim() || !exam.subject.trim()) {
-      setStatusMessage({ type: "error", text: "Veuillez renseigner le nom de l'examen et la matière/module." });
+      setStatusMessage({
+        type: "error",
+        text: "Veuillez renseigner le nom de l'examen et le module.",
+      });
       return;
     }
 
@@ -119,16 +131,24 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
     });
 
     const answeredCount = Object.keys(serializedAnswers).filter(
-      (k) => !cleanedRemoved.includes(Number(k)) && getAnswerSets(serializedAnswers[Number(k)]).length > 0
+      (k) =>
+        !cleanedRemoved.includes(Number(k)) &&
+        getAnswerSets(serializedAnswers[Number(k)]).length > 0
     ).length;
 
     if (answeredCount === 0) {
-      setStatusMessage({ type: "error", text: "Veuillez définir au moins une réponse dans la clé de correction." });
+      setStatusMessage({
+        type: "error",
+        text: "Veuillez définir au moins une réponse dans la clé de correction.",
+      });
       return;
     }
 
     if (!db) {
-      setStatusMessage({ type: "error", text: "Erreur de connexion à Firestore." });
+      setStatusMessage({
+        type: "error",
+        text: "Erreur de connexion à Firestore.",
+      });
       return;
     }
 
@@ -147,10 +167,9 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
 
       setStatusMessage({
         type: "success",
-        text: `✅ Examen "${exam.name}" ajouté avec succès à la base de données !`,
+        text: `Examen « ${exam.name} » enregistré dans la base.`,
       });
 
-      // Reset for next exam
       setExam({
         id: uuidv4(),
         name: "",
@@ -175,7 +194,10 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
     } catch (err: unknown) {
       console.error(err);
       const msg = err instanceof Error ? err.message : "Erreur inconnue";
-      setStatusMessage({ type: "error", text: `Erreur lors de l'enregistrement : ${msg}` });
+      setStatusMessage({
+        type: "error",
+        text: `Erreur lors de l'enregistrement : ${msg}`,
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -183,9 +205,9 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
 
   if (!user) {
     return (
-      <div className="flex items-center justify-center p-12 text-zinc-400">
-        <Loader2 className="w-6 h-6 animate-spin mr-2" />
-        Vérification des autorisations...
+      <div className="max-w-4xl mx-auto space-y-4 animate-pulse">
+        <div className="h-44 rounded-[24px] bg-zinc-900 border border-zinc-800" />
+        <div className="h-52 rounded-[24px] bg-zinc-900 border border-zinc-800" />
       </div>
     );
   }
@@ -194,60 +216,56 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
-        <div>
-          <h2 className="text-xl md:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <PlusCircle className="w-5 h-5 text-blue-400" />
-            <span>Ajouter une Nouvelle Épreuve / Examen</span>
-          </h2>
-          <p className="text-xs text-zinc-400 mt-1">
-            Enregistrez un nouveau sujet dans les annales officielles de Constantine.
-          </p>
-        </div>
+      <div className="space-y-1">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-zinc-50 tracking-tight text-balance">
+          Nouvelle épreuve de Constantine
+        </h1>
+        <p className="text-xs sm:text-sm text-zinc-400">
+          Renseignez les métadonnées, les sections éventuelles et la clé officielle.
+        </p>
       </div>
 
-      {/* Status banner */}
       {statusMessage && (
         <div
-          className={`p-4 rounded-2xl border text-sm flex items-center gap-3 animate-in fade-in ${
+          role="status"
+          className={`p-3.5 rounded-xl border text-xs sm:text-sm flex items-center gap-2.5 animate-in fade-in duration-150 ${
             statusMessage.type === "success"
-              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-              : "bg-rose-500/10 border-rose-500/30 text-rose-400"
+              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
+              : "bg-rose-500/10 border-rose-500/30 text-rose-300"
           }`}>
           {statusMessage.type === "success" ? (
-            <CheckCircle2 className="w-5 h-5 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           ) : (
-            <AlertCircle className="w-5 h-5 shrink-0" />
+            <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.75} />
           )}
           <span>{statusMessage.text}</span>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Step 1: Basic info */}
-        <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 backdrop-blur-md shadow-xl space-y-4">
-          <h3 className="text-base font-bold text-white border-b border-zinc-800 pb-2">
-            1. Informations de l&apos;Épreuve
-          </h3>
+        <div className="bg-zinc-900/90 border border-zinc-800 rounded-[24px] p-4 sm:p-6 shadow-xl space-y-4">
+          <h2 className="text-base font-bold text-zinc-50">
+            1. Informations de l&apos;épreuve
+          </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-zinc-300">
-                Titre du Contrôle / Examen *
+                Titre de l&apos;examen *
               </label>
               <input
                 name="name"
                 required
                 value={exam.name}
                 onChange={handleChange}
-                placeholder="Ex: Contrôle de Cardiologie EMD1 2025"
-                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Ex: Cardiologie EMD1 2025"
+                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-[10px] text-zinc-50 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
               />
             </div>
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-zinc-300">
-                Matière / Module *
+                Module *
               </label>
               <input
                 name="subject"
@@ -255,42 +273,41 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
                 value={exam.subject}
                 onChange={handleChange}
                 placeholder="Ex: Cardiologie"
-                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-[10px] text-zinc-50 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-zinc-300">
-              Description ou Précisions
+              Description
             </label>
             <textarea
               name="description"
               rows={2}
               value={exam.description}
               onChange={handleChange}
-              placeholder="Ex: Épreuve théorique de cardiologie - Faculté de Médecine de Constantine"
-              className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+              placeholder="Ex: Épreuve théorique et clinique — Faculté de Médecine de Constantine"
+              className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-[10px] text-zinc-50 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
             />
           </div>
         </div>
 
-        {/* Step 2: Academic Classification */}
-        <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 backdrop-blur-md shadow-xl space-y-4">
-          <h3 className="text-base font-bold text-white border-b border-zinc-800 pb-2">
-            2. Classification Académique
-          </h3>
+        <div className="bg-zinc-900/90 border border-zinc-800 rounded-[24px] p-4 sm:p-6 shadow-xl space-y-4">
+          <h2 className="text-base font-bold text-zinc-50">
+            2. Classification académique
+          </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-zinc-300">
-                Filière / Spécialité
+                Filière
               </label>
               <select
                 name="speciality"
                 value={exam.speciality}
                 onChange={handleChange}
-                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-[10px] text-zinc-50 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                 <option value="Médecine">Médecine</option>
                 <option value="Pharmacie">Pharmacie</option>
                 <option value="Chirurgie Dentaire">Chirurgie Dentaire</option>
@@ -305,7 +322,7 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
                 name="grade"
                 value={exam.grade}
                 onChange={handleChange}
-                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-[10px] text-zinc-50 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                 <option value="1ère année">1ère Année</option>
                 <option value="2ème année">2ème Année</option>
                 <option value="3ème année">3ème Année</option>
@@ -317,15 +334,17 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-zinc-300">
-                Promotion / Année Civile
+                Année civile
               </label>
               <select
                 name="year"
                 value={exam.year}
                 onChange={handleChange}
-                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-[10px] text-zinc-50 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500">
                 {YEARS.map((y) => (
-                  <option key={y} value={y}>{y}</option>
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
                 ))}
               </select>
             </div>
@@ -340,7 +359,7 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
                 name="session"
                 value={exam.session}
                 onChange={handleChange}
-                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-[10px] text-zinc-50 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                 <option value="Normal">Session Normale</option>
                 <option value="Rattrapage">Session de Rattrapage</option>
               </select>
@@ -354,7 +373,7 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
                 name="type"
                 value={exam.type}
                 onChange={handleChange}
-                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-[10px] text-zinc-50 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
                 <option value="Théorique">Théorique</option>
                 <option value="Clinique">Clinique</option>
               </select>
@@ -369,35 +388,36 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
                 value={exam.rotation}
                 onChange={handleChange}
                 placeholder="Ex: 1, 2, ou EMD"
-                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-[10px] text-zinc-50 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
               />
             </div>
           </div>
         </div>
 
-        {/* Step 3: Exam Parameters */}
-        <div className="bg-zinc-900/80 border border-zinc-800 rounded-3xl p-6 backdrop-blur-md shadow-xl space-y-4">
-          <h3 className="text-base font-bold text-white border-b border-zinc-800 pb-2">
-            3. Barème & Nombre de Questions
-          </h3>
+        <div className="bg-zinc-900/90 border border-zinc-800 rounded-[24px] p-4 sm:p-6 shadow-xl space-y-4">
+          <h2 className="text-base font-bold text-zinc-50">
+            3. Barème et nombre de questions
+          </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <label className="text-xs font-semibold text-zinc-300">
-                Nombre total de questions
+                Total de questions
               </label>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1.5 tabular-nums">
                 {QUESTION_PRESETS.map((p) => (
                   <button
                     key={p}
                     type="button"
-                    onClick={() => setExam({ ...exam, numQuestions: p.toString() })}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                    onClick={() =>
+                      setExam({ ...exam, numQuestions: p.toString() })
+                    }
+                    className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                       exam.numQuestions === p.toString()
-                        ? "bg-blue-600 text-white"
-                        : "bg-zinc-800 text-zinc-400 hover:text-white"
+                        ? "bg-teal-500 text-zinc-950 font-bold"
+                        : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
                     }`}>
-                    {p} QCMs
+                    {p} QCM
                   </button>
                 ))}
               </div>
@@ -406,8 +426,10 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
                 min="1"
                 max="200"
                 value={exam.numQuestions}
-                onChange={(e) => setExam({ ...exam, numQuestions: e.target.value })}
-                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 mt-2"
+                onChange={(e) =>
+                  setExam({ ...exam, numQuestions: e.target.value })
+                }
+                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-[10px] text-zinc-50 text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-teal-500 mt-1"
                 placeholder="Nombre personnalisé"
               />
             </div>
@@ -420,17 +442,22 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
                 name="testType"
                 value={exam.testType}
                 onChange={handleChange}
-                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="partiallyNegative">Partielle (Constantine: toute erreur = 0 pt)</option>
-                <option value="allOrNothing">Tout ou Rien (combinaison exacte requise)</option>
-                <option value="partiallyPositive">Partielle Américaine (points négatifs)</option>
-                <option value="QCSs">QCS (Question à Choix Simple)</option>
+                className="w-full p-2.5 bg-zinc-950 border border-zinc-800 rounded-[10px] text-zinc-50 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <option value="partiallyNegative">
+                  Partielle (Constantine : toute erreur = 0 pt)
+                </option>
+                <option value="allOrNothing">
+                  Tout ou Rien (combinaison exacte)
+                </option>
+                <option value="partiallyPositive">
+                  Système Américain (points négatifs)
+                </option>
+                <option value="QCSs">QCS (Choix Simple)</option>
               </select>
             </div>
           </div>
         </div>
 
-        {/* Step 4: Correct Answers Key */}
         <AdminAnswerGrille
           numQuestions={numQInt}
           answers={exam.correctAnswers}
@@ -439,24 +466,23 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
           onRemovedQuestionsChange={handleRemovedQuestionsChange}
           questionGroups={exam.questionGroups}
           onQuestionGroupsChange={handleQuestionGroupsChange}
-          label="4. Clé de Correction Officielle"
+          label="4. Clé de correction officielle"
         />
 
-        {/* Submit */}
-        <div className="flex justify-end pt-4">
+        <div className="flex justify-end pt-2">
           <button
             type="submit"
             disabled={isSubmitting}
-            className="flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-xl shadow-blue-500/25 transition cursor-pointer disabled:opacity-50">
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-zinc-950 font-bold text-sm transition-colors duration-150 cursor-pointer disabled:opacity-50 touch-manipulation">
             {isSubmitting ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Enregistrement en cours...</span>
+                <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
+                <span>Enregistrement...</span>
               </>
             ) : (
               <>
-                <Save className="w-4 h-4" />
-                <span>Enregistrer l&apos;examen dans la base</span>
+                <Save className="w-4 h-4" strokeWidth={2} />
+                <span>Enregistrer l&apos;examen</span>
               </>
             )}
           </button>

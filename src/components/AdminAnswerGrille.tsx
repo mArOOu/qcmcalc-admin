@@ -1,7 +1,15 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { ClipboardPaste, Trash2, X, Plus, Ban, Layers } from "lucide-react";
+import {
+  ClipboardPaste,
+  Trash2,
+  X,
+  Plus,
+  Ban,
+  Layers,
+  CheckCircle2,
+} from "lucide-react";
 import {
   parseAnswerKeyText,
   getAnswerSets,
@@ -38,7 +46,7 @@ export default function AdminAnswerGrille({
   numQuestions,
   answers,
   onChange,
-  label = "Clé de Correction des Questions",
+  label = "Clé de correction",
   removedQuestions = [],
   onRemovedQuestionsChange,
   questionGroups = {},
@@ -50,10 +58,17 @@ export default function AdminAnswerGrille({
   const [rangeStart, setRangeStart] = useState("1");
   const [rangeEnd, setRangeEnd] = useState(String(numQuestions));
   const [rangeGroup, setRangeGroup] = useState("");
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     setRangeEnd(String(numQuestions));
   }, [numQuestions]);
+
+  useEffect(() => {
+    if (!feedback) return;
+    const t = setTimeout(() => setFeedback(null), 2600);
+    return () => clearTimeout(t);
+  }, [feedback]);
 
   const removedSet = useMemo(
     () => new Set(removedQuestions),
@@ -99,7 +114,6 @@ export default function AdminAnswerGrille({
     [answers, onChange]
   );
 
-  // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -165,6 +179,7 @@ export default function AdminAnswerGrille({
       onRemovedQuestionsChange(Array.from(nextRemoved).sort((a, b) => a - b));
     }
 
+    setFeedback(`${detectedCount} question(s) appliquée(s) depuis le texte`);
     setIsPasteOpen(false);
     setPasteText("");
   };
@@ -194,6 +209,7 @@ export default function AdminAnswerGrille({
     }
     onQuestionGroupsChange?.(updated);
     setRangeGroup("");
+    setFeedback(`Section « ${name} » appliquée à Q${start}–Q${end}`);
   };
 
   const removeGroup = (groupName: string) => {
@@ -230,25 +246,21 @@ export default function AdminAnswerGrille({
   };
 
   return (
-    <div className="w-full bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 backdrop-blur-md shadow-xl space-y-4">
+    <div className="w-full bg-zinc-900/90 border border-zinc-800 rounded-[24px] p-4 sm:p-6 shadow-xl space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h4 className="text-base font-bold text-white flex items-center gap-2 flex-wrap">
-            <span>{label}</span>
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
-              {answeredCount}/{activeTotal} définies
-            </span>
-            {removedQuestions.length > 0 && (
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/20">
-                {removedQuestions.length} annulée
-                {removedQuestions.length > 1 ? "s" : ""}
-              </span>
-            )}
+          <h4 className="text-base sm:text-lg font-bold text-zinc-50 text-balance">
+            {label}
           </h4>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            Cliquez sur les lettres, ajoutez une alternative (+ OU), annulez une
-            question ou collez le corrigé complet.
+          <p className="text-xs text-zinc-400 mt-0.5 tabular-nums">
+            <span className="font-semibold text-zinc-200">{answeredCount}</span>
+            /{activeTotal} définies
+            {removedQuestions.length > 0
+              ? ` · ${removedQuestions.length} annulée${
+                  removedQuestions.length > 1 ? "s" : ""
+                }`
+              : ""}
           </p>
         </div>
 
@@ -256,9 +268,9 @@ export default function AdminAnswerGrille({
           <button
             type="button"
             onClick={() => setIsPasteOpen(true)}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-500/20 transition cursor-pointer">
-            <ClipboardPaste className="w-3.5 h-3.5" />
-            <span>Coller le Corrigé (Saisie Rapide)</span>
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-[8px] text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 transition-colors duration-150 cursor-pointer">
+            <ClipboardPaste className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
+            <span>Saisie rapide</span>
           </button>
 
           {answeredCount > 0 && (
@@ -271,20 +283,28 @@ export default function AdminAnswerGrille({
                   )
                 ) {
                   onChange({});
+                  setFeedback("Grille vidée");
                 }
               }}
-              className="flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-xl text-xs text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition">
-              <Trash2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Effacer</span>
+              className="flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-[8px] text-xs text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 border border-zinc-800 transition-colors duration-150 cursor-pointer">
+              <Trash2 className="w-4 h-4" strokeWidth={1.75} />
+              <span className="hidden sm:inline">Vider</span>
             </button>
           )}
         </div>
       </div>
 
+      {feedback && (
+        <div className="flex items-center gap-2 px-3 py-2 rounded-[8px] bg-teal-500/10 border border-teal-500/25 text-xs font-semibold text-teal-300 animate-in fade-in duration-150">
+          <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+          <span>{feedback}</span>
+        </div>
+      )}
+
       {/* Progress */}
-      <div className="w-full bg-zinc-800 h-1 rounded-full overflow-hidden">
+      <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
         <div
-          className="bg-blue-500 h-full rounded-full transition-all duration-300"
+          className="bg-teal-500 h-full rounded-full transition-all duration-300"
           style={{
             width: `${
               activeTotal > 0
@@ -296,11 +316,11 @@ export default function AdminAnswerGrille({
       </div>
 
       {/* Plages & Sections Box */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 space-y-3">
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-3 sm:p-4 space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <p className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-blue-400" />
-            <span>Sections / Plages (calcul indépendant par section)</span>
+            <Layers className="w-4 h-4 text-teal-400" strokeWidth={1.75} />
+            <span>Sections / Plages (notation indépendante)</span>
           </p>
           <div className="flex items-center gap-1.5 flex-wrap">
             {PRESET_GROUP_NAMES.map((preset) => (
@@ -308,9 +328,9 @@ export default function AdminAnswerGrille({
                 key={preset}
                 type="button"
                 onClick={() => setRangeGroup(preset)}
-                className={`px-2.5 py-0.5 rounded-lg text-[11px] font-semibold transition ${
+                className={`px-2.5 py-1 rounded-[8px] text-xs font-semibold transition-colors duration-150 cursor-pointer ${
                   rangeGroup === preset
-                    ? "bg-blue-600 text-white"
+                    ? "bg-teal-500 text-zinc-950"
                     : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
                 }`}>
                 {preset}
@@ -328,7 +348,7 @@ export default function AdminAnswerGrille({
             value={rangeStart}
             onChange={(event) => setRangeStart(event.target.value)}
             placeholder="De Q"
-            className="p-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white text-xs"
+            className="p-2 bg-zinc-900 border border-zinc-700 rounded-[8px] text-zinc-100 text-xs tabular-nums"
           />
           <input
             aria-label="Fin de plage"
@@ -338,19 +358,19 @@ export default function AdminAnswerGrille({
             value={rangeEnd}
             onChange={(event) => setRangeEnd(event.target.value)}
             placeholder="À Q"
-            className="p-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white text-xs"
+            className="p-2 bg-zinc-900 border border-zinc-700 rounded-[8px] text-zinc-100 text-xs tabular-nums"
           />
           <input
             aria-label="Nom du groupe"
             value={rangeGroup}
             onChange={(event) => setRangeGroup(event.target.value)}
-            placeholder="Ex: Théorie, Clinique..."
-            className="p-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white text-xs"
+            placeholder="Ex: Théorie, Clinique"
+            className="p-2 bg-zinc-900 border border-zinc-700 rounded-[8px] text-zinc-100 text-xs"
           />
           <button
             type="button"
             onClick={applyRangeGroup}
-            className="rounded-lg bg-blue-600 px-2 py-2 text-xs font-semibold text-white hover:bg-blue-500">
+            className="rounded-[8px] bg-teal-500 px-3 py-2 text-xs font-bold text-zinc-950 hover:bg-teal-400 transition-colors duration-150 cursor-pointer">
             Appliquer
           </button>
         </div>
@@ -360,7 +380,7 @@ export default function AdminAnswerGrille({
             {groupSummaries.map((g) => (
               <span
                 key={g.name}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/25 text-xs text-blue-300 font-semibold">
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-500/10 border border-teal-500/25 text-xs text-teal-300 font-semibold tabular-nums">
                 <span>
                   {g.name} (Q{g.min}–Q{g.max})
                 </span>
@@ -368,8 +388,8 @@ export default function AdminAnswerGrille({
                   type="button"
                   onClick={() => removeGroup(g.name)}
                   aria-label={`Supprimer ${g.name}`}
-                  className="text-blue-400 hover:text-white">
-                  <X className="w-3 h-3" />
+                  className="text-teal-300 hover:text-white">
+                  <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                 </button>
               </span>
             ))}
@@ -390,27 +410,27 @@ export default function AdminAnswerGrille({
             <div
               key={qNum}
               onClick={() => setActiveQuestion(qNum)}
-              className={`flex flex-col gap-2 p-3 rounded-xl border transition-all cursor-pointer ${
+              className={`flex flex-col gap-2.5 p-3 rounded-2xl border transition-colors duration-150 cursor-pointer ${
                 isRemoved
                   ? "bg-rose-950/30 border-rose-800/60"
                   : isActive
-                  ? "bg-zinc-800 border-blue-500/80 shadow ring-1 ring-blue-500/30"
+                  ? "bg-zinc-800/90 border-teal-500"
                   : isAnswered
-                  ? "bg-zinc-950/70 border-zinc-800"
-                  : "bg-zinc-950/30 border-zinc-800/50 opacity-85 hover:opacity-100"
+                  ? "bg-zinc-950/80 border-zinc-800"
+                  : "bg-zinc-950/40 border-zinc-800/80 hover:border-zinc-700"
               }`}>
               {/* Card Header Row */}
               <div className="flex items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
-                    className={`text-xs font-mono font-bold px-2 py-0.5 rounded-lg shrink-0 ${
+                    className={`text-xs font-bold tabular-nums px-2 py-0.5 rounded-[8px] shrink-0 ${
                       isRemoved
                         ? "bg-rose-900 text-rose-200 line-through"
                         : isActive
-                        ? "bg-blue-500 text-white"
+                        ? "bg-teal-500 text-zinc-950"
                         : isAnswered
-                        ? "bg-zinc-800 text-zinc-200"
-                        : "bg-zinc-900 text-zinc-500"
+                        ? "bg-zinc-800 text-zinc-100"
+                        : "bg-zinc-900 text-zinc-400"
                     }`}>
                     Q{qNum < 10 ? `0${qNum}` : qNum}
                   </span>
@@ -423,7 +443,7 @@ export default function AdminAnswerGrille({
                       onChange={(event) =>
                         setQuestionGroup(qNum, event.target.value)
                       }
-                      className="max-w-24 bg-zinc-900 border border-zinc-700 rounded-md px-1 py-0.5 text-[10px] text-zinc-300 truncate">
+                      className="max-w-24 bg-zinc-900 border border-zinc-700 rounded-[6px] px-1.5 py-0.5 text-[11px] text-zinc-200 truncate">
                       <option value="">Sans section</option>
                       {groupNames.map((name) => (
                         <option key={name} value={name}>
@@ -443,8 +463,8 @@ export default function AdminAnswerGrille({
                         setActiveQuestion(qNum);
                         addAlternative(qNum);
                       }}
-                      className="flex items-center gap-0.5 px-2 py-1 rounded-lg bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 border border-amber-500/20 text-[10px] font-bold transition touch-manipulation">
-                      <Plus className="w-3 h-3" />
+                      className="flex items-center gap-0.5 px-2 py-1 rounded-[8px] bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 border border-amber-500/25 text-[11px] font-semibold transition-colors duration-150 touch-manipulation">
+                      <Plus className="w-3 h-3" strokeWidth={1.75} />
                       <span>OU</span>
                     </button>
                   )}
@@ -456,12 +476,12 @@ export default function AdminAnswerGrille({
                         event.stopPropagation();
                         toggleRemoved(qNum);
                       }}
-                      className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition touch-manipulation ${
+                      className={`flex items-center gap-1 px-2 py-1 rounded-[8px] text-[11px] font-semibold border transition-colors duration-150 touch-manipulation ${
                         isRemoved
                           ? "bg-rose-600 text-white border-rose-500"
-                          : "bg-zinc-800/80 text-zinc-400 hover:text-rose-300 border-zinc-700"
+                          : "bg-zinc-800 text-zinc-300 hover:text-rose-300 border-zinc-700"
                       }`}>
-                      <Ban className="w-3 h-3" />
+                      <Ban className="w-3 h-3" strokeWidth={1.75} />
                       <span>{isRemoved ? "Annulée" : "Annuler"}</span>
                     </button>
                   )}
@@ -470,7 +490,7 @@ export default function AdminAnswerGrille({
 
               {/* Bubbles or Annulée Label */}
               {isRemoved ? (
-                <div className="py-1.5 px-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-center text-[11px] font-semibold text-rose-300">
+                <div className="py-1.5 px-2.5 rounded-[8px] bg-rose-500/10 border border-rose-500/20 text-center text-xs font-medium text-rose-300">
                   Question annulée (hors calcul)
                 </div>
               ) : (
@@ -480,7 +500,7 @@ export default function AdminAnswerGrille({
                       key={setIndex}
                       className="flex items-center justify-between gap-1">
                       {currentSets.length > 1 && (
-                        <span className="w-7 text-[10px] font-bold text-amber-400 shrink-0">
+                        <span className="w-7 text-[11px] font-semibold text-amber-300 shrink-0">
                           {setIndex === 0 ? "Clé" : "OU"}
                         </span>
                       )}
@@ -496,10 +516,10 @@ export default function AdminAnswerGrille({
                                 setActiveQuestion(qNum);
                                 toggleLetter(qNum, setIndex, letter);
                               }}
-                              className={`flex-1 max-w-[38px] h-8 sm:h-7 rounded-lg text-xs font-bold transition flex items-center justify-center select-none active:scale-90 touch-manipulation cursor-pointer ${
+                              className={`flex-1 max-w-[38px] h-8 sm:h-8 rounded-[8px] text-xs font-bold transition-colors duration-150 flex items-center justify-center select-none touch-manipulation cursor-pointer ${
                                 isChecked
-                                  ? "bg-blue-600 text-white ring-1 ring-blue-400"
-                                  : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+                                  ? "bg-teal-500 text-zinc-950"
+                                  : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
                               }`}>
                               {letter}
                             </button>
@@ -514,8 +534,8 @@ export default function AdminAnswerGrille({
                             event.stopPropagation();
                             removeAlternative(qNum, setIndex);
                           }}
-                          className="p-1 text-zinc-500 hover:text-rose-400">
-                          <X className="w-3.5 h-3.5" />
+                          className="p-1 text-zinc-400 hover:text-rose-400">
+                          <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                         </button>
                       )}
                     </div>
@@ -529,28 +549,39 @@ export default function AdminAnswerGrille({
 
       {/* Saisie Rapide Modal */}
       {isPasteOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl p-5 space-y-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full sm:max-w-lg bg-zinc-900 border-t sm:border border-zinc-800 rounded-t-[24px] sm:rounded-[24px] shadow-2xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ClipboardPaste className="w-5 h-5 text-blue-400" />
-                <h4 className="font-bold text-white text-base">
-                  Coller la Clé Officielle
+                <ClipboardPaste
+                  className="w-5 h-5 text-teal-400"
+                  strokeWidth={1.75}
+                />
+                <h4 className="font-bold text-zinc-50 text-base">
+                  Coller la clé officielle
                 </h4>
               </div>
               <button
                 type="button"
+                aria-label="Fermer"
                 onClick={() => setIsPasteOpen(false)}
-                className="text-zinc-400 hover:text-white">
-                <X className="w-5 h-5" />
+                className="text-zinc-400 hover:text-zinc-50 p-1">
+                <X className="w-5 h-5" strokeWidth={1.75} />
               </button>
             </div>
 
             <p className="text-xs text-zinc-400">
-              Utilisez <code className="text-zinc-200">ou</code> pour les
-              alternatives et <code className="text-zinc-200">X</code> pour les
+              Utilisez <code className="text-zinc-200 font-mono">ou</code> pour
+              les alternatives et{" "}
+              <code className="text-zinc-200 font-mono">X</code> pour les
               questions annulées (ex:{" "}
-              <code className="text-zinc-200">1: A ou B, 2: AC, 56: X</code>).
+              <code className="text-zinc-200 font-mono">
+                1: A ou B, 2: AC, 56: X
+              </code>
+              ).
             </p>
 
             <textarea
@@ -558,13 +589,13 @@ export default function AdminAnswerGrille({
               value={pasteText}
               onChange={(e) => setPasteText(e.target.value)}
               placeholder={"1: A ou B\n2: AC\n3: D, E\n56: X"}
-              className="w-full p-3 bg-zinc-950 border border-zinc-800 rounded-xl text-white placeholder-zinc-500 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+              className="w-full p-3 bg-zinc-950 border border-zinc-800 rounded-[12px] text-zinc-50 placeholder-zinc-500 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
             />
 
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-emerald-400 font-medium">
+            <div className="flex items-center justify-between text-xs tabular-nums">
+              <span className="text-emerald-400 font-semibold">
                 {detectedCount > 0
-                  ? `✓ ${pasteAnswerCount} réponse(s)${
+                  ? `${pasteAnswerCount} réponse(s)${
                       pasteAltCount > 0 ? ` (${pasteAltCount} avec « ou »)` : ""
                     }${
                       pasteRemovedCount > 0
@@ -573,27 +604,29 @@ export default function AdminAnswerGrille({
                     }`
                   : "En attente de texte..."}
               </span>
-              <button
-                type="button"
-                onClick={() => setPasteText("")}
-                className="text-zinc-400 hover:text-zinc-200 underline">
-                Effacer
-              </button>
+              {pasteText && (
+                <button
+                  type="button"
+                  onClick={() => setPasteText("")}
+                  className="text-zinc-400 hover:text-zinc-100 underline">
+                  Effacer
+                </button>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setIsPasteOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-zinc-400 hover:text-white rounded-xl hover:bg-zinc-800 transition">
+                className="px-4 py-2.5 text-xs font-semibold text-zinc-300 hover:text-zinc-50 rounded-[8px] hover:bg-zinc-800 transition-colors duration-150 cursor-pointer">
                 Annuler
               </button>
               <button
                 type="button"
                 disabled={detectedCount === 0}
                 onClick={handleApplyPaste}
-                className="px-5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition disabled:opacity-50 cursor-pointer">
-                Appliquer à la grille ({detectedCount})
+                className="px-5 py-2.5 text-xs font-bold rounded-[8px] bg-teal-500 hover:bg-teal-400 text-zinc-950 transition-colors duration-150 disabled:opacity-50 cursor-pointer tabular-nums">
+                Appliquer ({detectedCount})
               </button>
             </div>
           </div>

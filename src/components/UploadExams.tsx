@@ -2,6 +2,7 @@
 
 import { db } from "@/lib/firebase-client";
 import { setDoc, doc } from "firebase/firestore";
+import { serializeAnswersForFirestore } from "@/lib/qcm-parser";
 import exams from "../../public/data/exams.json";
 
 export default function UploadExams() {
@@ -14,7 +15,10 @@ export default function UploadExams() {
     }
     try {
       for (const exam of exams.exams) {
-        const fixedExam = exam;
+        const fixedExam = {
+          ...exam,
+          correctAnswers: serializeAnswersForFirestore(exam.correctAnswers),
+        };
 
         const examRef = doc(db, "exams", fixedExam.id);
         await setDoc(examRef, fixedExam);

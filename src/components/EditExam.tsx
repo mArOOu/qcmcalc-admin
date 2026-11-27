@@ -11,6 +11,10 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase-client";
 import AdminAnswerGrille from "./AdminAnswerGrille";
+import {
+  serializeAnswersForFirestore,
+  type AnswerMap,
+} from "@/lib/qcm-parser";
 import { v4 as uuidv4 } from "uuid";
 import {
   Search,
@@ -36,7 +40,7 @@ interface ExamData {
   subject: string;
   numQuestions: string;
   testType: string;
-  correctAnswers: Record<number, string[] | string[][] | string>;
+  correctAnswers: AnswerMap;
   removedQuestions: number[];
   questionGroups: Record<number, string>;
   session: "Normal" | "Rattrapage";
@@ -120,6 +124,9 @@ export default function EditExam() {
         ...item.data,
         id: newId,
         name: `${item.data.name} (Copie)`,
+        correctAnswers: serializeAnswersForFirestore(item.data.correctAnswers || {}),
+        removedQuestions: item.data.removedQuestions || [],
+        questionGroups: item.data.questionGroups || {},
       };
       await setDoc(doc(db, "exams", newId), newExam);
       setStatusMessage({ type: "success", text: `Examen dupliqué avec succès !` });
@@ -167,6 +174,19 @@ export default function EditExam() {
       setIsSaving(true);
       setStatusMessage(null);
 
+      const numQ = parseInt(examData.numQuestions, 10) || 30;
+      const serializedAnswers = serializeAnswersForFirestore(examData.correctAnswers);
+      const cleanedRemoved = Array.from(new Set(examData.removedQuestions || []))
+        .filter((q) => Number.isInteger(q) && q >= 1 && q <= numQ)
+        .sort((a, b) => a - b);
+      const cleanedGroups: Record<number, string> = {};
+      Object.entries(examData.questionGroups || {}).forEach(([q, name]) => {
+        const qNum = Number(q);
+        if (qNum >= 1 && qNum <= numQ && name?.trim()) {
+          cleanedGroups[qNum] = name.trim();
+        }
+      });
+
       const examRef = doc(db, "exams", selectedExamId);
       await updateDoc(examRef, {
         name: examData.name,
@@ -180,9 +200,9 @@ export default function EditExam() {
         type: examData.type,
         numQuestions: examData.numQuestions,
         testType: examData.testType,
-        correctAnswers: examData.correctAnswers,
-        removedQuestions: examData.removedQuestions,
-        questionGroups: examData.questionGroups,
+        correctAnswers: serializedAnswers,
+        removedQuestions: cleanedRemoved,
+        questionGroups: cleanedGroups,
       });
 
       setStatusMessage({ type: "success", text: "✅ Modifications enregistrées avec succès !" });

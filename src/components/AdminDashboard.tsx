@@ -7,6 +7,11 @@ import { useRouter } from "next/navigation";
 import { setDoc, doc } from "firebase/firestore";
 import { v4 as uuidv4 } from "uuid";
 import AdminAnswerGrille from "./AdminAnswerGrille";
+import {
+  getAnswerSets,
+  serializeAnswersForFirestore,
+  type AnswerMap,
+} from "@/lib/qcm-parser";
 import { CheckCircle2, AlertCircle, PlusCircle, Save, Loader2 } from "lucide-react";
 
 interface ExamData {
@@ -19,7 +24,7 @@ interface ExamData {
   subject: string;
   numQuestions: string;
   testType: string;
-  correctAnswers: Record<number, string[] | string[][] | string>;
+  correctAnswers: AnswerMap;
   removedQuestions: number[];
   questionGroups: Record<number, string>;
   session: "Normal" | "Rattrapage";
@@ -100,13 +105,21 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
       return;
     }
 
-    const answeredCount = Object.keys(exam.correctAnswers).filter(
-      (k) => {
-        const answer = exam.correctAnswers[Number(k)];
-        return Array.isArray(answer)
-          ? answer.length > 0 && (Array.isArray(answer[0]) ? answer.some((set) => (set as string[]).length > 0) : true)
-          : typeof answer === "string" && answer.length > 0;
+    const numQ = parseInt(exam.numQuestions, 10) || 30;
+    const serializedAnswers = serializeAnswersForFirestore(exam.correctAnswers);
+    const cleanedRemoved = Array.from(new Set(exam.removedQuestions))
+      .filter((q) => Number.isInteger(q) && q >= 1 && q <= numQ)
+      .sort((a, b) => a - b);
+    const cleanedGroups: Record<number, string> = {};
+    Object.entries(exam.questionGroups).forEach(([q, name]) => {
+      const qNum = Number(q);
+      if (qNum >= 1 && qNum <= numQ && name?.trim()) {
+        cleanedGroups[qNum] = name.trim();
       }
+    });
+
+    const answeredCount = Object.keys(serializedAnswers).filter(
+      (k) => !cleanedRemoved.includes(Number(k)) && getAnswerSets(serializedAnswers[Number(k)]).length > 0
     ).length;
 
     if (answeredCount === 0) {
@@ -127,6 +140,9 @@ export default function AdminDashboard({ onExamAdded }: { onExamAdded?: () => vo
       await setDoc(examRef, {
         ...exam,
         id: examId,
+        correctAnswers: serializedAnswers,
+        removedQuestions: cleanedRemoved,
+        questionGroups: cleanedGroups,
       });
 
       setStatusMessage({
